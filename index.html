@@ -27,6 +27,31 @@
     .nexus-glow {
       box-shadow: 0 0 20px rgba(59, 130, 246, 0.4);
     }
+    /* Force native calendar picker icon to be strictly black and visible */
+    input[type="date"]::-webkit-calendar-picker-indicator {
+      cursor: pointer;
+      filter: brightness(0); /* Forces the icon to be black */
+      opacity: 0.9;
+      transition: opacity 0.2s, transform 0.2s;
+    }
+    input[type="date"]::-webkit-calendar-picker-indicator:hover {
+      opacity: 1;
+      transform: scale(1.1);
+    }
+    /* Ensure the input itself has enough padding for the icon */
+    input[type="date"] {
+      position: relative;
+    }
+    .custom-scrollbar::-webkit-scrollbar {
+      width: 4px;
+    }
+    .custom-scrollbar::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scrollbar::-webkit-scrollbar-thumb {
+      background: #e2e8f0;
+      border-radius: 10px;
+    }
   </style>
 <script type="importmap">
 {
@@ -39,8 +64,10 @@
   }
 }
 </script>
+<link rel="stylesheet" href="/index.css">
 </head>
-<body class="bg-slate-50 text-slate-900 min-h-screen">
+<body class="bg-[#f8fafc] text-slate-900 min-h-screen">
   <div id="root"></div>
+<script type="module" src="/index.tsx"></script>
 </body>
 </html>

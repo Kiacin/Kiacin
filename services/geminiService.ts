@@ -2,7 +2,7 @@
 import { GoogleGenAI, Type } from "@google/genai";
 import { Task, EisenhowerQuadrant, CalendarEvent } from "../types";
 
-const ai = new GoogleGenAI({ apiKey: process.env.API_KEY || '' });
+const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
 
 export const geminiService = {
   classifyTask: async (task: Task, answers: { urgency: string, importance: string, pressure: string }) => {
@@ -10,22 +10,26 @@ export const geminiService = {
     - "Do First" (High Urgency & High Importance)
     - "Schedule" (Low Urgency & High Importance)
     - "Delegate" (High Urgency & Low Importance)
-    - "Eliminate" (Low Urgency & Low Importance)
+    - "Eliminate" (Low Urgency & Not Important)
 
     Task Title: ${task.title}
     Description: ${task.description}
-    Deadline: ${task.deadline}
+    General Deadline: ${task.deadline}
+    Specific Exam Date: ${task.examDate || 'None set'}
     Difficulty: ${task.difficulty}
+    Importance Level: ${task.importance}
     
     Student's Input:
     - Urgency Sense: ${answers.urgency}
     - Importance Sense: ${answers.importance}
     - Emotional Pressure: ${answers.pressure}
 
-    Return a JSON object with 'quadrant' (must be exactly one of the four category names above) and 'reasoning' (a helpful explanation).`;
+    CRITICAL: If there is an Exam Date set and it is within the next 7 days, the task should almost certainly be "Do First".
+
+    Return a JSON object with 'quadrant' and 'reasoning' (a helpful explanation).`;
 
     const response = await ai.models.generateContent({
-      model: 'gemini-3-flash-preview',
+      model: 'gemini-3-pro-preview',
       contents: prompt,
       config: {
         responseMimeType: "application/json",
@@ -40,34 +44,70 @@ export const geminiService = {
       }
     });
 
-    const result = JSON.parse(response.text);
+    const result = JSON.parse(response.text || '{}');
     return result as { quadrant: EisenhowerQuadrant, reasoning: string };
   },
 
-  generateSchedule: async (tasks: Task[], commitments: CalendarEvent[], preferredStudyHours: string = "08:00 to 20:00") => {
+  bulkClassifyTasks: async (tasks: Task[]) => {
+    const prompt = `Act as an expert academic strategist. Analyze the tasks and classify each into: "Do First", "Schedule", "Delegate", "Eliminate".
+    
+    TASKS:
+    ${tasks.map(t => `- [ID: ${t.id}] Title: ${t.title}, Deadline: ${t.deadline}, Exam: ${t.examDate || 'N/A'}, Difficulty: ${t.difficulty}, Importance: ${t.importance}`).join('\n')}
+
+    Rules:
+    - Return a JSON array of objects.
+    - Each object must include: taskId, quadrant, and reasoning.`;
+
+    const response = await ai.models.generateContent({
+      model: 'gemini-3-pro-preview',
+      contents: prompt,
+      config: {
+        responseMimeType: "application/json",
+        responseSchema: {
+          type: Type.ARRAY,
+          items: {
+            type: Type.OBJECT,
+            properties: {
+              taskId: { type: Type.STRING },
+              quadrant: { type: Type.STRING },
+              reasoning: { type: Type.STRING }
+            },
+            required: ["taskId", "quadrant", "reasoning"]
+          }
+        }
+      }
+    });
+
+    return JSON.parse(response.text || '[]') as { taskId: string, quadrant: EisenhowerQuadrant, reasoning: string }[];
+  },
+
+  generateSchedule: async (tasks: Task[], commitments: CalendarEvent[], weekStartDate: string, todayDate: string) => {
     const analyzedTasks = tasks.filter(t => t.isAnalyzed && t.quadrant);
     
-    const prompt = `Act as an expert academic coach. Create a balanced weekly study schedule.
+    const prompt = `Act as an expert academic coach. Create a 7-DAY study schedule starting from ${weekStartDate}.
     
-    STUDY TASKS TO SCHEDULE:
-    ${analyzedTasks.map(t => `- [${t.quadrant}] ${t.title} (${t.estimatedHours} hours, ${t.difficulty})`).join('\n')}
+    CRITICAL SCHEDULING LOGIC:
+    1. DEADLINE PRIORITY: Deadlines are the absolute priority. A task due on Feb 4 MUST be scheduled before a task due on Feb 5.
+    2. TODAY IS: ${todayDate}. Do not schedule anything in the past.
+    3. QUADRANT TIE-BREAKER: If two tasks have the same deadline, schedule "Do First" tasks before "Schedule" tasks.
+    4. SUSTAINABILITY: Max 3 study sessions (3 hours total) per day.
 
-    EXISTING BLOCKED COMMITMENTS:
-    ${commitments.map(c => `- ${c.title} on ${c.day} from ${c.startTime} to ${c.endTime}`).join('\n')}
+    CONSTRAINTS:
+    - SLOT DURATION: Each session MUST be 1 hour.
+    - BREAKS: 15-min gap between slots.
+    - FORMAT: YYYY-MM-DD.
+    - BLOCKED: 12:00-13:00 (Lunch), 17:00-18:00 (Dinner), and 22:00-07:00 (Sleep).
+    
+    TASKS TO SCHEDULE:
+    ${analyzedTasks
+      .sort((a, b) => a.deadline.localeCompare(b.deadline))
+      .map(t => `- [${t.quadrant}] "${t.title}" (Needs ${t.estimatedHours}h). DUE: ${t.deadline}`).join('\n')}
 
-    MANDATORY BREAK TIMES (DO NOT SCHEDULE DURING THESE):
-    - Lunch Break: 12:00 to 13:00
-    - Dinner Break: 17:00 to 18:00
+    USER COMMITMENTS (Do not overlap):
+    ${commitments.map(c => `- ${c.title} on ${c.date} from ${c.startTime} to ${c.endTime}`).join('\n')}
 
-    CRITICAL SCHEDULING RULES:
-    1. **Workload Balancing**: Do NOT overload any single day. Spread tasks across the entire week (Monday to Sunday).
-    2. **Max Daily Load**: Aim for no more than 4-6 hours of intense study per day to prevent burnout.
-    3. **Prioritization**: "Do First" tasks should be prioritized for earlier in the week, but still spaced out.
-    4. **Sustainability**: Ensure a mix of high-difficulty and low-difficulty tasks throughout the week.
-    5. **Time Windows**: Strictly respect the 12:00-13:00 and 17:00-18:00 breaks.
-    6. **Session Length**: Break long tasks into chunks of 1-2 hours each.
-
-    Return a JSON array of NEW events with: taskId, title, startTime (HH:mm), endTime (HH:mm), and day (Monday, Tuesday, etc.).`;
+    Return a JSON array of events for the NEXT 7 DAYS from ${weekStartDate}.
+    Each event: taskId, title, startTime (HH:mm), endTime (HH:mm), date (YYYY-MM-DD).`;
 
     const response = await ai.models.generateContent({
       model: 'gemini-3-flash-preview',
@@ -83,14 +123,14 @@ export const geminiService = {
               title: { type: Type.STRING },
               startTime: { type: Type.STRING },
               endTime: { type: Type.STRING },
-              day: { type: Type.STRING }
+              date: { type: Type.STRING, description: 'Format YYYY-MM-DD' }
             },
-            required: ["taskId", "title", "startTime", "endTime", "day"]
+            required: ["taskId", "title", "startTime", "endTime", "date"]
           }
         }
       }
     });
 
-    return JSON.parse(response.text) as Omit<CalendarEvent, 'id' | 'userId'>[];
+    return JSON.parse(response.text || '[]') as Omit<CalendarEvent, 'id' | 'userId' | 'day'>[];
   }
 };
