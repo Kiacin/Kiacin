@@ -1,6 +1,7 @@
 
 import { GoogleGenAI, Type, ThinkingLevel } from "@google/genai";
 import { Task, EisenhowerQuadrant, CalendarEvent } from "../types";
+import { taskService } from "./taskService";
 
 const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
 
@@ -84,7 +85,10 @@ export const geminiService = {
   },
 
   generateSchedule: async (tasks: Task[], commitments: CalendarEvent[], weekStartDate: string, todayDate: string) => {
-    const analyzedTasks = tasks.filter(t => t.isAnalyzed && t.quadrant);
+    const analyzedTasks = tasks.filter(t => t.isAnalyzed).map(t => ({
+      ...t,
+      quadrant: taskService.calculateQuadrant(t)
+    }));
     
     const prompt = `Act as an expert academic coach. Create a 7-DAY study schedule starting from ${weekStartDate}.
     

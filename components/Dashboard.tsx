@@ -1,6 +1,7 @@
 
 import React, { useMemo } from 'react';
 import { Task, User, EisenhowerQuadrant } from '../types';
+import { taskService } from '../services/taskService';
 import { 
   ArrowRight, ListTodo, BrainCircuit, Target, LayoutGrid, 
   GraduationCap, Flame, Star, Sparkles, Clock, Zap, CheckCircle2
@@ -16,7 +17,7 @@ interface DashboardProps {
 export default function Dashboard({ tasks, user, onTabChange }: DashboardProps) {
   const analyzedTasks = tasks.filter(t => t.isAnalyzed);
   const completedTasks = tasks.filter(t => t.isCompleted);
-  const urgentTasks = tasks.filter(t => t.quadrant === EisenhowerQuadrant.DO_FIRST && !t.isCompleted);
+  const urgentTasks = tasks.filter(t => taskService.calculateQuadrant(t) === EisenhowerQuadrant.DO_FIRST && !t.isCompleted);
 
   const greeting = useMemo(() => {
     const hour = new Date().getHours();

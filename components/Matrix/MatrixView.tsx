@@ -1,6 +1,7 @@
 
 import React from 'react';
-import { Task, EisenhowerQuadrant } from '../../types';
+import { Task, EisenhowerQuadrant, TaskImportance } from '../../types';
+import { taskService } from '../../services/taskService';
 import { QUADRANT_COLORS } from '../../constants';
 import { Info, HelpCircle, Brain, Sparkles, AlertCircle, GripVertical } from 'lucide-react';
 import { 
@@ -33,7 +34,7 @@ export default function MatrixView({ tasks, onUpdateTask }: MatrixViewProps) {
   );
 
   const getTasksByQuadrant = (q: EisenhowerQuadrant) => 
-    tasks.filter(t => t.quadrant === q && t.isAnalyzed);
+    tasks.filter(t => taskService.calculateQuadrant(t) === q && t.isAnalyzed);
   
   const unanalyzedTasks = tasks.filter(t => !t.isAnalyzed);
 
@@ -48,8 +49,16 @@ export default function MatrixView({ tasks, onUpdateTask }: MatrixViewProps) {
     if (over && active.id !== over.id) {
       const taskId = active.id as string;
       const newQuadrant = over.id as EisenhowerQuadrant;
+      const task = tasks.find(t => t.id === taskId);
       
-      onUpdateTask(taskId, { quadrant: newQuadrant });
+      if (task) {
+        // If user drags to a new quadrant, we update the importance to match
+        // since urgency is fixed by the deadline.
+        const isTargetImportant = newQuadrant === EisenhowerQuadrant.DO_FIRST || newQuadrant === EisenhowerQuadrant.SCHEDULE;
+        onUpdateTask(taskId, { 
+          importance: isTargetImportant ? TaskImportance.HIGH : TaskImportance.LOW 
+        });
+      }
     }
   };
 
@@ -89,7 +98,7 @@ export default function MatrixView({ tasks, onUpdateTask }: MatrixViewProps) {
               {unanalyzedTasks.map(task => (
                 <div key={task.id} className="bg-white p-6 rounded-3xl shadow-sm border border-transparent hover:border-white transition-all group">
                   <h4 className="font-bold text-slate-800 line-clamp-1 mb-2">{task.title}</h4>
-                  <p className="text-xs text-slate-400 line-clamp-2 mb-4 leading-relaxed">{task.description || 'No description'}</p>
+                  <p className="text-xs text-slate-400 mb-4 leading-relaxed break-words whitespace-pre-wrap">{task.description || 'No description'}</p>
                   <div className="flex items-center justify-between border-t border-slate-50 pt-4">
                      <span className="text-[9px] font-black text-indigo-600 bg-indigo-50 px-2 py-1 rounded-full uppercase">Waiting</span>
                      <Brain size={16} className="text-slate-200 group-hover:text-indigo-600 transition-colors" />
@@ -222,10 +231,9 @@ const DraggableTask = ({ task }: { task: Task, key?: string }) => {
       </div>
 
       {hovered && !isDragging && (
-        <div className="absolute left-0 right-0 top-full mt-3 z-[60] bg-slate-900 text-white p-6 rounded-[2rem] text-sm shadow-2xl animate-in fade-in slide-in-from-top-4 pointer-events-none">
+        <div className="mt-3 bg-slate-900 text-white p-6 rounded-[2rem] text-sm shadow-2xl animate-in fade-in slide-in-from-top-4">
           <p className="font-black text-indigo-400 uppercase tracking-widest text-[10px] mb-2">AI Reasoning</p>
           <p className="leading-relaxed font-medium text-slate-200 italic">"{task.reasoning}"</p>
-          <div className="absolute -top-1 left-6 w-3 h-3 bg-slate-900 rotate-45" />
         </div>
       )}
     </div>

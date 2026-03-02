@@ -28,6 +28,14 @@ export default function App() {
   const [notifications, setNotifications] = useState<string[]>([]);
   const [showNotifications, setShowNotifications] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [currentTime, setCurrentTime] = useState(new Date());
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setCurrentTime(new Date());
+    }, 60000); // Refresh every minute to update dynamic quadrants
+    return () => clearInterval(interval);
+  }, []);
 
   useEffect(() => {
     const loggedInUser = authService.getCurrentUser();

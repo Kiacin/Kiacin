@@ -4,6 +4,7 @@ import { Task, TaskDifficulty, EisenhowerQuadrant, TaskImportance, User, Calenda
 import { storageService } from '../../services/storageService';
 import { geminiService } from '../../services/geminiService';
 import { gamificationService } from '../../services/gamificationService';
+import { taskService } from '../../services/taskService';
 import { 
   Plus, Trash2, Brain, AlertCircle, Clock, X, Sparkles, 
   CheckCircle2, Circle, Hourglass, ClipboardList, Edit3, Calendar,
@@ -33,7 +34,7 @@ export default function TaskList({ tasks, calendar, userId, onTasksUpdated, onUs
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [deadline, setDeadline] = useState('');
-  const [examDate, setExamDate] = useState('');
+  const [taskType, setTaskType] = useState<'normal' | 'exam'>('normal');
   const [difficulty, setDifficulty] = useState<TaskDifficulty>(TaskDifficulty.MEDIUM);
   const [importance, setImportance] = useState<TaskImportance>(TaskImportance.MEDIUM);
   const [estimatedHours, setEstimatedHours] = useState(1);
@@ -53,14 +54,13 @@ export default function TaskList({ tasks, calendar, userId, onTasksUpdated, onUs
       title,
       description,
       deadline,
-      examDate: examDate || undefined,
+      examDate: taskType === 'exam' ? deadline : undefined,
       difficulty,
       importance,
       estimatedHours,
       isAnalyzed: editingTask ? editingTask.isAnalyzed : false,
       isCompleted: editingTask ? editingTask.isCompleted : false,
       completedAt: editingTask ? editingTask.completedAt : undefined,
-      quadrant: editingTask?.quadrant,
       reasoning: editingTask?.reasoning,
       createdAt: editingTask ? editingTask.createdAt : Date.now()
     };
@@ -80,7 +80,7 @@ export default function TaskList({ tasks, calendar, userId, onTasksUpdated, onUs
     setTitle('');
     setDescription('');
     setDeadline('');
-    setExamDate('');
+    setTaskType('normal');
     setDifficulty(TaskDifficulty.MEDIUM);
     setImportance(TaskImportance.MEDIUM);
     setEstimatedHours(1);
@@ -91,7 +91,7 @@ export default function TaskList({ tasks, calendar, userId, onTasksUpdated, onUs
     setTitle(task.title);
     setDescription(task.description);
     setDeadline(task.deadline);
-    setExamDate(task.examDate || '');
+    setTaskType(task.examDate ? 'exam' : 'normal');
     setDifficulty(task.difficulty);
     setImportance(task.importance);
     setEstimatedHours(task.estimatedHours);
@@ -186,7 +186,6 @@ export default function TaskList({ tasks, calendar, userId, onTasksUpdated, onUs
         if (task) {
           storageService.saveTask({
             ...task,
-            quadrant: res.quadrant,
             reasoning: res.reasoning,
             isAnalyzed: true
           });
@@ -226,7 +225,6 @@ export default function TaskList({ tasks, calendar, userId, onTasksUpdated, onUs
         const result = await geminiService.classifyTask(task, answers);
         storageService.saveTask({
           ...task,
-          quadrant: result.quadrant,
           reasoning: result.reasoning,
           isAnalyzed: true
         });
@@ -314,92 +312,95 @@ export default function TaskList({ tasks, calendar, userId, onTasksUpdated, onUs
             <p className="text-slate-400 font-black uppercase tracking-[0.2em] text-[10px]">Tasks Empty</p>
           </div>
         ) : (
-          tasks.sort((a,b) => b.createdAt - a.createdAt).map(task => (
-            <div key={task.id} className={`bg-white p-6 rounded-[1.5rem] border transition-all flex flex-col md:flex-row md:items-center justify-between gap-6 group relative overflow-hidden ${task.isCompleted ? 'border-emerald-100 bg-emerald-50/30 opacity-60' : task.examDate ? 'border-rose-300 ring-4 ring-rose-50' : 'border-slate-100'} ${!task.isAnalyzed && !task.isCompleted ? 'border-indigo-100 bg-indigo-50/10' : ''}`}>
-              
-              <div className="flex items-start gap-5 flex-1">
-                <div className="flex flex-col gap-2 mt-1">
-                  <button 
-                    onClick={() => handleToggleComplete(task)}
-                    className={`relative p-2 rounded-full transition-all border-2 ${task.isCompleted ? 'bg-emerald-500 border-emerald-500 text-white shadow-lg shadow-emerald-100 scale-110' : 'bg-white border-slate-200 text-slate-200 hover:border-emerald-500 hover:text-emerald-500'}`}
-                    title={task.isCompleted ? "Mark as Incomplete" : "Mark as Complete"}
-                  >
-                    <CheckCircle2 size={24} strokeWidth={3} />
-                  </button>
-                  <button 
-                    onClick={() => toggleSelection(task.id)}
-                    className={`p-1 rounded-md transition-colors text-center ${selectedTasks.has(task.id) ? 'text-indigo-600' : 'text-slate-200 hover:text-indigo-400'}`}
-                    title="Select Task"
-                  >
-                    {selectedTasks.has(task.id) ? <CheckCircle2 size={16} /> : <Circle size={16} />}
-                  </button>
-                </div>
-                <div className="flex-1">
-                  <div className="flex flex-wrap items-center gap-2 mb-2">
-                    <h3 className={`font-black text-xl tracking-tight transition-all ${task.isCompleted ? 'text-slate-400 line-through decoration-emerald-500 decoration-2' : 'text-slate-800'}`}>{task.title}</h3>
-                    {scheduledTaskIds.has(task.id) && (
-                      <span className="p-1 bg-emerald-50 text-emerald-600 rounded-md" title="Scheduled in Calendar">
-                        <Calendar size={12} />
-                      </span>
-                    )}
-                    {task.isAnalyzed ? (
-                      <span className={`text-[8px] font-black uppercase px-2 py-0.5 rounded-full border tracking-tighter ${QUADRANT_COLORS[task.quadrant!]}`}>
-                        {task.quadrant}
-                      </span>
-                    ) : (
-                      <span className="text-[8px] font-black uppercase px-2 py-0.5 rounded-full bg-white text-indigo-500 border border-indigo-200 tracking-tighter">
-                        AI Pending
-                      </span>
-                    )}
-                    <span className="text-[8px] font-black uppercase px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-600 flex items-center gap-1 tracking-tighter border border-indigo-100"><Hourglass size={10} /> {task.estimatedHours}h Needed</span>
+          tasks.sort((a,b) => b.createdAt - a.createdAt).map(task => {
+            const currentQuadrant = taskService.calculateQuadrant(task);
+            return (
+              <div key={task.id} className={`bg-white p-6 rounded-[1.5rem] border transition-all flex flex-col md:flex-row md:items-center justify-between gap-6 group relative overflow-hidden ${task.isCompleted ? 'border-emerald-100 bg-emerald-50/30 opacity-60' : task.examDate ? 'border-rose-300 ring-4 ring-rose-50' : 'border-slate-100'} ${!task.isAnalyzed && !task.isCompleted ? 'border-indigo-100 bg-indigo-50/10' : ''}`}>
+                
+                <div className="flex items-start gap-5 flex-1">
+                  <div className="flex flex-col gap-2 mt-1">
+                    <button 
+                      onClick={() => handleToggleComplete(task)}
+                      className={`relative p-2 rounded-full transition-all border-2 ${task.isCompleted ? 'bg-emerald-500 border-emerald-500 text-white shadow-lg shadow-emerald-100 scale-110' : 'bg-white border-slate-200 text-slate-200 hover:border-emerald-500 hover:text-emerald-500'}`}
+                      title={task.isCompleted ? "Mark as Incomplete" : "Mark as Complete"}
+                    >
+                      <CheckCircle2 size={24} strokeWidth={3} />
+                    </button>
+                    <button 
+                      onClick={() => toggleSelection(task.id)}
+                      className={`p-1 rounded-md transition-colors text-center ${selectedTasks.has(task.id) ? 'text-indigo-600' : 'text-slate-200 hover:text-indigo-400'}`}
+                      title="Select Task"
+                    >
+                      {selectedTasks.has(task.id) ? <CheckCircle2 size={16} /> : <Circle size={16} />}
+                    </button>
                   </div>
-                  <p className="text-slate-500 text-sm font-medium line-clamp-1 mb-3">{task.description}</p>
-                  <div className="flex items-center gap-4">
-                    <span className="flex items-center gap-1.5 text-[10px] text-slate-400 font-black uppercase tracking-widest">
-                      <Clock size={12} className="text-indigo-400" />
-                      Due: {task.deadline}
-                    </span>
-                    <span className="flex items-center gap-1.5 text-[10px] text-slate-400 font-black uppercase tracking-widest">
-                      <AlertCircle size={12} className="text-indigo-400" />
-                      {task.difficulty}
-                    </span>
+                  <div className="flex-1">
+                    <div className="flex flex-wrap items-center gap-2 mb-2">
+                      <h3 className={`font-black text-xl tracking-tight transition-all ${task.isCompleted ? 'text-slate-400 line-through decoration-emerald-500 decoration-2' : 'text-slate-800'}`}>{task.title}</h3>
+                      {scheduledTaskIds.has(task.id) && (
+                        <span className="p-1 bg-emerald-50 text-emerald-600 rounded-md" title="Scheduled in Calendar">
+                          <Calendar size={12} />
+                        </span>
+                      )}
+                      {task.isAnalyzed ? (
+                        <span className={`text-[8px] font-black uppercase px-2 py-0.5 rounded-full border tracking-tighter ${QUADRANT_COLORS[currentQuadrant]}`}>
+                          {currentQuadrant}
+                        </span>
+                      ) : (
+                        <span className="text-[8px] font-black uppercase px-2 py-0.5 rounded-full bg-white text-indigo-500 border border-indigo-200 tracking-tighter">
+                          AI Pending
+                        </span>
+                      )}
+                      <span className="text-[8px] font-black uppercase px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-600 flex items-center gap-1 tracking-tighter border border-indigo-100"><Hourglass size={10} /> {task.estimatedHours}h Needed</span>
+                    </div>
+                    <p className="text-slate-500 text-sm font-medium mb-3 break-words whitespace-pre-wrap">{task.description}</p>
+                    <div className="flex items-center gap-4">
+                      <span className="flex items-center gap-1.5 text-[10px] text-slate-400 font-black uppercase tracking-widest">
+                        <Clock size={12} className="text-indigo-400" />
+                        Due: {task.deadline}
+                      </span>
+                      <span className="flex items-center gap-1.5 text-[10px] text-slate-400 font-black uppercase tracking-widest">
+                        <AlertCircle size={12} className="text-indigo-400" />
+                        {task.difficulty}
+                      </span>
+                    </div>
                   </div>
                 </div>
-              </div>
 
-              <div className="flex items-center gap-2">
-                <button 
-                  onClick={() => startAnalysis(task)}
-                  className={`group relative flex items-center gap-2 px-5 py-3 rounded-xl transition-all font-black text-[10px] uppercase tracking-widest overflow-hidden ${task.isAnalyzed ? 'bg-slate-50 text-slate-500 hover:bg-slate-100' : 'bg-indigo-600 text-white hover:bg-indigo-700 shadow-lg shadow-indigo-100'}`}
-                >
-                  {!task.isAnalyzed && (
-                    <motion.div 
-                      initial={{ left: '-100%' }}
-                      animate={{ left: '100%' }}
-                      transition={{ repeat: Infinity, duration: 2, ease: 'linear' }}
-                      className="absolute top-0 bottom-0 w-1 bg-white/40 blur-sm z-10"
-                    />
-                  )}
-                  <Brain size={16} className={!task.isAnalyzed ? 'animate-pulse' : ''} />
-                  {task.isAnalyzed ? 'Update Logic' : 'Analyze'}
-                </button>
-                <button 
-                  onClick={() => startEdit(task)}
-                  className="p-3 text-slate-400 hover:text-indigo-600 transition-colors hover:bg-indigo-50 rounded-xl"
-                  title="Edit Task"
-                >
-                  <Edit3 size={18} />
-                </button>
-                <button 
-                  onClick={() => handleDelete(task.id)}
-                  className="p-3 text-slate-200 hover:text-rose-600 transition-colors hover:bg-rose-50 rounded-xl"
-                  title="Remove Task"
-                >
-                  <Trash2 size={20} />
-                </button>
+                <div className="flex items-center gap-2">
+                  <button 
+                    onClick={() => startAnalysis(task)}
+                    className={`group relative flex items-center gap-2 px-5 py-3 rounded-xl transition-all font-black text-[10px] uppercase tracking-widest overflow-hidden ${task.isAnalyzed ? 'bg-slate-50 text-slate-500 hover:bg-slate-100' : 'bg-indigo-600 text-white hover:bg-indigo-700 shadow-lg shadow-indigo-100'}`}
+                  >
+                    {!task.isAnalyzed && (
+                      <motion.div 
+                        initial={{ left: '-100%' }}
+                        animate={{ left: '100%' }}
+                        transition={{ repeat: Infinity, duration: 2, ease: 'linear' }}
+                        className="absolute top-0 bottom-0 w-1 bg-white/40 blur-sm z-10"
+                      />
+                    )}
+                    <Brain size={16} className={!task.isAnalyzed ? 'animate-pulse' : ''} />
+                    {task.isAnalyzed ? 'Update Logic' : 'Analyze'}
+                  </button>
+                  <button 
+                    onClick={() => startEdit(task)}
+                    className="p-3 text-slate-400 hover:text-indigo-600 transition-colors hover:bg-indigo-50 rounded-xl"
+                    title="Edit Task"
+                  >
+                    <Edit3 size={18} />
+                  </button>
+                  <button 
+                    onClick={() => handleDelete(task.id)}
+                    className="p-3 text-slate-200 hover:text-rose-600 transition-colors hover:bg-rose-50 rounded-xl"
+                    title="Remove Task"
+                  >
+                    <Trash2 size={20} />
+                  </button>
+                </div>
               </div>
-            </div>
-          ))
+            );
+          })
         )}
       </div>
 
@@ -448,18 +449,37 @@ export default function TaskList({ tasks, calendar, userId, onTasksUpdated, onUs
                   <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Detail</label>
                   <textarea value={description} onChange={e => setDescription(e.target.value)} className="w-full bg-white px-5 py-4 rounded-2xl border-2 border-slate-100 focus:border-indigo-500 outline-none h-24 text-slate-700 font-bold" placeholder="Context for the AI..." />
                 </div>
-                <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-4">
                   <div className="space-y-2">
                     <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1 flex items-center gap-1">
-                      <Calendar size={14} color="#000000" strokeWidth={2.5} /> Deadline 
+                      <Calendar size={14} color="#000000" strokeWidth={2.5} /> Deadline Date
                     </label>
-                    <input type="date" required value={deadline} onChange={e => setDeadline(e.target.value)} className="w-full bg-white px-5 py-4 rounded-2xl border-2 border-slate-100 outline-none text-slate-700 font-bold cursor-pointer" />
+                    <input type="date" required value={deadline} onChange={e => setDeadline(e.target.value)} className="w-full bg-white px-5 py-4 rounded-2xl border-2 border-slate-100 outline-none text-slate-700 font-bold cursor-pointer focus:border-indigo-500" />
                   </div>
+                  
                   <div className="space-y-2">
-                    <label className="block text-[10px] font-black text-rose-500 uppercase tracking-widest ml-1 flex items-center gap-1">
-                      <Calendar size={14} color="#000000" strokeWidth={2.5} /> Exam Date (Optional)
-                    </label>
-                    <input type="date" value={examDate} onChange={e => setExamDate(e.target.value)} className="w-full bg-white px-5 py-4 rounded-2xl border-2 border-rose-100 outline-none text-slate-700 font-bold cursor-pointer" />
+                    <label className="block text-[10px] font-black text-slate-400 uppercase tracking-widest ml-1">Task Category</label>
+                    <div className="flex gap-2 bg-slate-100 p-1.5 rounded-2xl">
+                      <button 
+                        type="button"
+                        onClick={() => setTaskType('normal')}
+                        className={`flex-1 py-3 rounded-xl text-[10px] font-black uppercase transition-all flex items-center justify-center gap-2 ${taskType === 'normal' ? 'bg-white text-indigo-600 shadow-sm ring-1 ring-slate-200' : 'text-slate-400 hover:text-slate-600'}`}
+                      >
+                        <ClipboardList size={14} />
+                        Normal Task
+                      </button>
+                      <button 
+                        type="button"
+                        onClick={() => setTaskType('exam')}
+                        className={`flex-1 py-3 rounded-xl text-[10px] font-black uppercase transition-all flex items-center justify-center gap-2 ${taskType === 'exam' ? 'bg-rose-500 text-white shadow-lg shadow-rose-100' : 'text-slate-400 hover:text-slate-600'}`}
+                      >
+                        <Zap size={14} />
+                        Exam / Midterm
+                      </button>
+                    </div>
+                    {taskType === 'exam' && (
+                      <p className="text-[9px] font-bold text-rose-500 ml-2 animate-pulse">✨ Exam reminders will be activated for this date!</p>
+                    )}
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-4">
