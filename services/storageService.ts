@@ -6,17 +6,28 @@ const STORAGE_KEY = 'academia_flow_data';
 const getInitialData = (): AppData => ({
   users: [],
   tasks: [],
-  calendar: []
+  calendar: [],
+  feedback: []
 });
 
 export const storageService = {
   getData: (): AppData => {
     const data = localStorage.getItem(STORAGE_KEY);
-    return data ? JSON.parse(data) : getInitialData();
+    if (!data) return getInitialData();
+    const parsed = JSON.parse(data);
+    // Ensure feedback array exists for older data
+    if (!parsed.feedback) parsed.feedback = [];
+    return parsed;
   },
 
   saveData: (data: AppData): void => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+  },
+
+  saveFeedback: (feedback: any): void => {
+    const data = storageService.getData();
+    data.feedback.push(feedback);
+    storageService.saveData(data);
   },
 
   getTasksByUserId: (userId: string): Task[] => {

@@ -31,6 +31,8 @@ export interface Task {
   quadrant?: EisenhowerQuadrant;
   reasoning?: string;
   isAnalyzed: boolean;
+  isCompleted: boolean;
+  completedAt?: number;
   createdAt: number;
 }
 
@@ -42,8 +44,14 @@ export interface CalendarEvent {
   startTime: string; // HH:mm
   endTime: string;   // HH:mm
   day: string;       // Monday, Tuesday, etc. (Legacy)
-  date: string;      // YYYY-MM-DD
+  date: string;      // YYYY-MM-DD (Start date for recurring, or the date for single)
   isCommitment?: boolean;
+  isRecurring?: boolean;
+  recurrence?: {
+    frequency: 'daily' | 'weekly';
+    daysOfWeek?: number[]; // 0-6 (Sun-Sat)
+    endDate?: string;      // YYYY-MM-DD
+  };
 }
 
 export interface User {
@@ -54,6 +62,23 @@ export interface User {
   password?: string;
   bio?: string;
   avatarColor?: string;
+  themeColor?: string;
+  isDarkMode?: boolean;
+  exp: number;
+  level: number;
+  streak: number;
+  lastActiveDate?: string; // YYYY-MM-DD
+  hasSeenOnboarding: boolean;
+  createdAt: number;
+}
+
+export interface Feedback {
+  id: string;
+  userId: string;
+  username: string;
+  type: 'bug' | 'feature' | 'improvement' | 'other';
+  message: string;
+  rating: number;
   createdAt: number;
 }
 
@@ -61,4 +86,5 @@ export interface AppData {
   users: User[];
   tasks: Task[];
   calendar: CalendarEvent[];
+  feedback: Feedback[];
 }

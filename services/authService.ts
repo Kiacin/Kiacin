@@ -30,6 +30,10 @@ export const authService = {
       studentId,
       email,
       password,
+      exp: 0,
+      level: 1,
+      streak: 0,
+      hasSeenOnboarding: false,
       createdAt: Date.now()
     };
 

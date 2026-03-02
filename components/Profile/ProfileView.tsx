@@ -24,6 +24,8 @@ export default function ProfileView({ user, onUserUpdated }: ProfileViewProps) {
   const [username, setUsername] = useState(user.username);
   const [bio, setBio] = useState(user.bio || '');
   const [avatarColor, setAvatarColor] = useState(user.avatarColor || '#f27024');
+  const [themeColor, setThemeColor] = useState(user.themeColor || '#f27024');
+  const [isDarkMode, setIsDarkMode] = useState(user.isDarkMode || false);
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -40,7 +42,9 @@ export default function ProfileView({ user, onUserUpdated }: ProfileViewProps) {
       const updatedUser = authService.updateUser(user.id, {
         username,
         bio,
-        avatarColor
+        avatarColor,
+        themeColor,
+        isDarkMode
       });
 
       if (updatedUser) {
@@ -159,23 +163,43 @@ export default function ProfileView({ user, onUserUpdated }: ProfileViewProps) {
                 />
               </div>
 
-              <div className="space-y-4">
-                <label className="text-xs font-black text-slate-400 uppercase tracking-widest ml-1 flex items-center gap-2">
-                  <Palette size={14} />
-                  Theme Color
-                </label>
-                <div className="flex flex-wrap gap-3">
-                  {AVATAR_COLORS.map(color => (
-                    <button
-                      key={color}
-                      type="button"
-                      onClick={() => setAvatarColor(color)}
-                      className={`w-10 h-10 rounded-full border-4 transition-all ${
-                        avatarColor === color ? 'border-white ring-2 ring-slate-800 scale-110' : 'border-transparent hover:scale-105'
-                      }`}
-                      style={{ backgroundColor: color }}
-                    />
-                  ))}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+                <div className="space-y-4">
+                  <label className="text-xs font-black text-slate-400 uppercase tracking-widest ml-1 flex items-center gap-2">
+                    <Palette size={14} />
+                    Accent Color
+                  </label>
+                  <div className="flex flex-wrap gap-3">
+                    {AVATAR_COLORS.map(color => (
+                      <button
+                        key={color}
+                        type="button"
+                        onClick={() => setThemeColor(color)}
+                        className={`w-10 h-10 rounded-full border-4 transition-all ${
+                          themeColor === color ? 'border-white ring-2 ring-slate-800 scale-110' : 'border-transparent hover:scale-105'
+                        }`}
+                        style={{ backgroundColor: color }}
+                      />
+                    ))}
+                  </div>
+                </div>
+
+                <div className="space-y-4">
+                  <label className="text-xs font-black text-slate-400 uppercase tracking-widest ml-1 flex items-center gap-2">
+                    {isDarkMode ? '🌙' : '☀️'} Appearance
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => setIsDarkMode(!isDarkMode)}
+                    className={`w-full flex items-center justify-between px-6 py-4 rounded-2xl border-2 transition-all font-bold ${
+                      isDarkMode ? 'bg-slate-900 border-slate-700 text-white' : 'bg-white border-slate-200 text-slate-700'
+                    }`}
+                  >
+                    <span>{isDarkMode ? 'Dark Mode Active' : 'Light Mode Active'}</span>
+                    <div className={`w-12 h-6 rounded-full relative transition-colors ${isDarkMode ? 'bg-indigo-600' : 'bg-slate-200'}`}>
+                      <div className={`absolute top-1 w-4 h-4 bg-white rounded-full transition-all ${isDarkMode ? 'left-7' : 'left-1'}`} />
+                    </div>
+                  </button>
                 </div>
               </div>
 
