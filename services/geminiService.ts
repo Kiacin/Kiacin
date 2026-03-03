@@ -1,9 +1,12 @@
 
 import { GoogleGenAI, Type, ThinkingLevel } from "@google/genai";
+
 import { Task, EisenhowerQuadrant, CalendarEvent } from "../types";
 import { taskService } from "./taskService";
 
 const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+const key = import.meta.env.VITE_GEMINI_API_KEY || ""; 
+// const ai = new GoogleGenAI(AIzaSyB6OGpMPyIh1B7_2Aa9dwOu5aX6DKvYo10);
 
 export const geminiService = {
   classifyTask: async (task: Task, answers: { urgency: string, importance: string, pressure: string }) => {
