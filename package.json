@@ -19,7 +19,7 @@
     "framer-motion": "^12.34.3",
     "lucide-react": "^0.562.0",
     "motion": "^12.34.3",
-    "nodemailer": "^8.0.1",
+    "nodemailer": "^10.1.4",
     "react": "^19.2.3",
     "react-dom": "^19.2.3",
     "recharts": "^3.7.0",
